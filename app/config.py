@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     oidc_introspection_url: str = ""
     oidc_client_id: str = "memory-service"
     oidc_client_secret: str = ""
+    # Comma separated client ids whose tokens /mcp accepts. A set list replaces the default,
+    # which is oidc_client_id alone.
+    oidc_allowed_client_ids: str = ""
 
     embedding_model_name: str = "intfloat/multilingual-e5-small"
     embedding_dim: int = 384
