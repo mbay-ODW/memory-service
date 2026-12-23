@@ -5,12 +5,17 @@ front of every other self-hosted MCP server here. "dev" mode checks a static tok
 dev only); "oidc" mode introspects against Authelia, exactly like signal-mcp/hero-mcp.
 """
 
+import logging
+
 import httpx
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import get_settings
+from app.core.oidc_guard import allowed_client_ids, check_introspection, looks_like_non_access_token
+
+logger = logging.getLogger(__name__)
 
 
 class AuthError(Exception):
@@ -28,28 +33,40 @@ async def verify_bearer_token(request: Request) -> str:
 
     settings = get_settings()
     if settings.auth_mode == "dev":
-        if token != settings.dev_bearer_token:
+        if not settings.dev_bearer_token or token != settings.dev_bearer_token:
             raise AuthError(401, "invalid token")
         return "dev-user"
 
     if not settings.oidc_introspection_url:
         raise AuthError(500, "OIDC introspection not configured")
 
+    if looks_like_non_access_token(token):
+        logger.warning("[auth] DENY: not an access token")
+        raise AuthError(401, "invalid token")
+
     async with httpx.AsyncClient(timeout=10) as client:
         try:
             resp = await client.post(
                 settings.oidc_introspection_url,
-                data={"token": token},
+                data={"token": token, "token_type_hint": "access_token"},
                 auth=(settings.oidc_client_id, settings.oidc_client_secret),
             )
         except httpx.HTTPError as exc:
             raise AuthError(502, f"introspection request failed: {exc}") from exc
 
     if resp.status_code != 200:
+        logger.warning("[auth] DENY: introspection HTTP %s", resp.status_code)
         raise AuthError(401, "token introspection failed")
-    payload = resp.json()
-    if not payload.get("active"):
-        raise AuthError(401, "inactive token")
+    try:
+        payload = resp.json()
+    except ValueError:
+        payload = None  # not JSON: denied below as malformed
+    # "active" alone would let in any token of the issuer, whichever client it was issued to.
+    allowed = allowed_client_ids(settings.oidc_client_id, settings.oidc_allowed_client_ids)
+    ok, reason = check_introspection(payload, allowed)
+    if not ok:
+        logger.warning("[auth] DENY: %s", reason)
+        raise AuthError(401, "invalid token")
     return payload.get("sub") or payload.get("client_id") or "mcp-caller"
 
 

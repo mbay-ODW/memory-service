@@ -117,6 +117,14 @@ are, since a link to another entry would go stale if that entry is later renamed
 the relation row's own `created_at`/`created_by` is audit trail enough. See
 `app/services/relations.py`.
 
+### Which tokens `/mcp` accepts (`AUTH_MODE=oidc`)
+
+Only access tokens that the issuer reports as active **and** that were issued to an allowed
+client. The default is this server's own `OIDC_CLIENT_ID`; `OIDC_ALLOWED_CLIENT_IDS` (comma
+separated) replaces that list. Refresh tokens, responses without `client_id` and any
+introspection status other than 200 are rejected. The reason for a denial is logged, the
+token never.
+
 ## Quickstart
 
 ```bash

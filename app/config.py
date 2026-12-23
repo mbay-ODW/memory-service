@@ -10,8 +10,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://memory:memory_dev_password@db:5432/memory"
     git_repo_path: str = "/data/git-repo"
 
-    auth_mode: Literal["dev", "oidc"] = "dev"
-    dev_bearer_token: str = "dev-local-token"
+    # Defaults to the closed mode: a deployment that loses AUTH_MODE must not fall back to a
+    # static token. "dev" needs an explicit DEV_BEARER_TOKEN, there is no built-in one.
+    auth_mode: Literal["dev", "oidc"] = "oidc"
+    dev_bearer_token: str = ""
 
     # Gate for the web UI, checked in the app itself rather than only in the proxy.
     # Defaults to on so that a deployment which forgets the variable is closed, not
@@ -31,6 +33,9 @@ class Settings(BaseSettings):
     oidc_introspection_url: str = ""
     oidc_client_id: str = "memory-service"
     oidc_client_secret: str = ""
+    # Comma separated client ids whose tokens /mcp accepts. A set list replaces the default,
+    # which is oidc_client_id alone.
+    oidc_allowed_client_ids: str = ""
 
     embedding_model_name: str = "intfloat/multilingual-e5-small"
     embedding_dim: int = 384
