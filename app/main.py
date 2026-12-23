@@ -37,6 +37,20 @@ async def lifespan(app: FastAPI):
 
 
 settings = get_settings()
+# Refuse to start without working /mcp auth (dev: static token, oidc: introspection).
+missing_auth = [
+    name
+    for name in (
+        ("dev_bearer_token",)
+        if settings.auth_mode == "dev"
+        else ("oidc_introspection_url", "oidc_client_id", "oidc_client_secret")
+    )
+    if not getattr(settings, name)
+]
+if missing_auth:
+    raise RuntimeError(
+        f"MCP-Auth nicht konfiguriert (AUTH_MODE={settings.auth_mode}), es fehlt: {', '.join(missing_auth)}"
+    )
 if settings.web_auth_required and settings.web_auth_mode == "oidc":
     # Refuse to start half-configured: a login that cannot work must not look like one.
     missing = [

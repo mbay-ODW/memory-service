@@ -28,7 +28,7 @@ async def verify_bearer_token(request: Request) -> str:
 
     settings = get_settings()
     if settings.auth_mode == "dev":
-        if token != settings.dev_bearer_token:
+        if not settings.dev_bearer_token or token != settings.dev_bearer_token:
             raise AuthError(401, "invalid token")
         return "dev-user"
 
